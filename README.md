@@ -15,30 +15,30 @@ relate to early gold, objective control, comebacks, and victory.
 - **Collector** (`lol_collector/`): an asynchronous, resumable Riot API pipeline
   for match metadata and timeline/event Parquet exports.
 
-## Quick start: Draft Analyzer
+## Quick start: Draft Studio
 
-Install dependencies from the relevant project directories:
+Requirements: Python 3.11 (3.10–3.12 work; 3.13+ may lack PyTorch wheels) and
+[Git LFS](https://git-lfs.com) for the datasets.
 
-```powershell
-cd lol_collector
-python -m pip install -r requirements.txt
-cd draft_encoder
-python -m pip install -r requirements.txt
-cd ..\draft_analyzer
+```bash
+git lfs install && git lfs pull          # downloads ~410 MB of match data
+uv venv --python 3.11 .venv              # or: python3.11 -m venv .venv
+uv pip install -r requirements.txt       # or: .venv/bin/pip install -r requirements.txt
+source .venv/bin/activate                # Windows: .venv\Scripts\activate
+
+cd lol_collector/draft_analyzer
+python app.py                            # → http://localhost:8765
 ```
 
-Build canonical match-level artifacts from a local processed Riot dataset:
+`streamlit run app.py` also works locally; it wraps the same server.
+`requirements-lock.txt` lists the exact versions the project was tested with.
 
-```powershell
-python analysis.py `
-  --data-dir ..\draft_encoder\data\processed_riot `
-  --output-dir analysis_output
-```
+If the app reports missing data, the Parquet files are still Git LFS pointer
+files — run `git lfs pull`. To rebuild the analysis artifacts from the
+processed Riot data:
 
-Launch the research application:
-
-```powershell
-streamlit run app.py
+```bash
+python analysis.py --data-dir ../draft_encoder/data/processed_riot --output-dir analysis_output
 ```
 
 The analyzer reports historical associations rather than guaranteed
@@ -47,21 +47,21 @@ comparison breadth, confidence intervals, patch scope, objective state, and
 partial-draft fallbacks.
 
 See [lol_collector/draft_analyzer/README.md](lol_collector/draft_analyzer/README.md)
-for the research question and analysis details.
+for the research question, architecture, and deployment notes.
 
 ## Collector
 
 Create a local configuration from the ignored template:
 
-```powershell
+```bash
 cd lol_collector
-Copy-Item config.example.yaml config.yaml
+cp config.example.yaml config.yaml       # PowerShell: Copy-Item config.example.yaml config.yaml
 # Edit config.yaml locally with your Riot API key.
 ```
 
 Run collector commands from `lol_collector/`:
 
-```powershell
+```bash
 python collect.py --stats
 python collect.py --stage players
 python collect.py --stage matches
@@ -77,11 +77,11 @@ state database.
 
 Run from `lol_collector/draft_encoder/`:
 
-```powershell
+```bash
 python prepare_riot_dataset.py --help
-python train.py --config config\default.yaml --data-dir data\processed_riot
-python train.py --config config\default.yaml --data-dir data\processed_riot --resume auto
-python evaluate.py --checkpoint checkpoints\best.pt --data-dir data\processed_riot
+python train.py --config config/default.yaml --data-dir data/processed_riot
+python train.py --config config/default.yaml --data-dir data/processed_riot --resume auto
+python evaluate.py --checkpoint checkpoints/best.pt --data-dir data/processed_riot
 streamlit run app.py
 ```
 
@@ -91,10 +91,10 @@ are local artifacts and are excluded from Git.
 
 Before changing the neural architecture, benchmark simple held-out baselines:
 
-```powershell
-python benchmark_baselines.py `
-  --data-dir .\data\processed_riot `
-  --output .\eval_output_riot\baselines.json
+```bash
+python benchmark_baselines.py \
+  --data-dir ./data/processed_riot \
+  --output ./eval_output_riot/baselines.json
 ```
 
 The current shared-data benchmark shows that a champion-role logistic model
@@ -127,7 +127,7 @@ Parquet artifacts are intentionally tracked with Git LFS so teammates can
 clone the project with its reproducible data without putting large binaries in
 normal Git history. Install Git LFS before cloning or pulling:
 
-```powershell
+```bash
 git lfs install
 git lfs pull
 ```
@@ -136,14 +136,14 @@ git lfs pull
 
 Run the automated test suite from the repository root:
 
-```powershell
-python tests\test_loldraft_suite.py
-# or with pytest:
-pytest -v tests\test_loldraft_suite.py
+```bash
+pytest -q tests/
 ```
 
 The suite covers `DraftModel` (`MatchupSynergyBlock` and legacy checkpoint
 compatibility), profile-based archetype clustering (`clustering.py`),
 role-aware KNN pick/ban recommendations (`recommendation_engine.py`),
 `draft_analyzer` deduplication and the Pick & Ban Advisor (`analysis.py`),
-and Phase 2a Voronoi macro trajectory probes (`macro_trajectory.py`).
+Phase 2a Voronoi macro trajectory probes (`macro_trajectory.py`), and the Draft
+Studio engine and HTTP server (`tests/test_draft_studio.py`, synthetic data, a
+few seconds).

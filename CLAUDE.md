@@ -3,11 +3,19 @@
 Guidance for Claude Code (claude.ai/code) when working in this repository.
 
 ## Project overview
-This repo contains two related efforts:
+This repo contains three related efforts:
+
+0) **Draft Studio / Draft Analyzer (`lol_collector/draft_analyzer/`)**: the primary app. `engine.py` computes every statistic from 751,339 matches; `server.py` (stdlib HTTP) serves `static/` plus `GET /api/boot` and `POST /api/analyze`; `app.py` is the launcher. The browser must never compute or estimate statistics; add new numbers to `engine.analyze` instead. See its README for scoring constants.
 
 1) **`lol_collector/`**  a Python, async, multi-key, **resumable Riot API data-collection pipeline** that exports League of Legends match data to **Parquet**, with **SQLite** checkpointing (`collection_state.db`). This is the Phase 1.1 data collection stage for a draft-conditioned macro strategy agent.
 
-2) **Draft encoder (Phase 1.2, planned)**  a model that embeds a 10-champion draft (+ roles) into a 256-dim vector using the Kaggle LoL Match Interval Snapshots dataset. See `lol_collector/PLAN_DRAFT_ENCODER.md`.
+2) **Draft encoder (`lol_collector/draft_encoder/`, ablation baseline; a champion-role logistic model beats it)**  a model that embeds a 10-champion draft (+ roles) into a 256-dim vector using the Kaggle LoL Match Interval Snapshots dataset. See `lol_collector/PLAN_DRAFT_ENCODER.md`.
+
+## Setup
+- Python 3.11 venv at the repo root: `uv venv --python 3.11 .venv && uv pip install -r requirements.txt`.
+- Datasets and the checkpoint are Git LFS files; run `git lfs pull` (130-byte files mean LFS was not pulled).
+- Run the app: `cd lol_collector/draft_analyzer && python app.py` → http://localhost:8765.
+- Tests: `pytest -q tests/` from the repo root.
 
 ## Common commands (collector)
 Run from `lol_collector/`.
@@ -67,4 +75,5 @@ Key modules (under `lol_collector/`):
 - Avoid running multiple collector instances against the same `collection_state.db` (SQLite lock contention). If you need parallelism, use separate state DB paths/output dirs.
 
 ## Notes
-- No dedicated test suite is present currently.
+- Tests live in `tests/`: `test_loldraft_suite.py` (models, clustering, analyzer) and `test_draft_studio.py` (engine and server on synthetic data).
+- `lol_collector/draft_analyzer/app.py` and `lol_collector/draft_encoder/app.py` share a module name; do not put both directories on `sys.path` in the same process.

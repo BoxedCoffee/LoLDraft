@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoL Draft Studio</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>Draft Studio</h1>
+    <p class="brand-sub" id="data-summary">Loading match data…</p>
+  </div>
+  <div class="controls">
+    <div class="field">
+      <span id="lbl-patch">Patch</span>
+      <select id="sel-patch" aria-labelledby="lbl-patch"></select>
+    </div>
+    <div class="field">
+      <span id="lbl-mode">Comparison</span>
+      <select id="sel-mode" aria-labelledby="lbl-mode"></select>
+    </div>
+    <div class="field">
+      <span id="lbl-preset">Preset</span>
+      <select id="sel-preset" aria-labelledby="lbl-preset"><option value="" hidden>Choose…</option></select>
+    </div>
+    <div class="btn-group" role="group" aria-label="Draft actions">
+      <button type="button" class="btn" data-action="random" data-icon="random">Random</button>
+      <button type="button" class="btn" data-action="swap" data-icon="swap">Swap sides</button>
+      <button type="button" class="btn btn-quiet" data-action="clear" data-icon="clear">Clear</button>
+    </div>
+  </div>
+</header>
+
+<section class="winbar" aria-live="polite">
+  <div class="winbar-side blue">
+    <div class="winbar-label">Blue</div>
+    <div class="winbar-pct" id="win-blue">—</div>
+  </div>
+  <div class="winbar-center">
+    <div class="winbar-track" role="img" id="win-track" aria-label="Historical blue win rate">
+      <div class="winbar-fill" id="win-fill"></div>
+      <div class="winbar-ci" id="win-ci"></div>
+      <div class="winbar-mid"></div>
+    </div>
+    <div class="winbar-meta">
+      <span id="win-evidence">—</span>
+      <span id="win-neural"></span>
+    </div>
+  </div>
+  <div class="winbar-side red">
+    <div class="winbar-label">Red</div>
+    <div class="winbar-pct" id="win-red">—</div>
+  </div>
+</section>
+
+<main class="arena">
+  <aside class="team blue" aria-label="Blue team">
+    <h2 class="team-title"><span>Blue side</span><span class="count" id="blue-count">0/5</span></h2>
+    <ol class="slots" id="blue-slots"></ol>
+  </aside>
+
+  <section class="picker" aria-label="Champion picker">
+    <div class="picker-head">
+      <div>
+        <div class="eyebrow">Picking for</div>
+        <div class="picker-target" id="picker-target">—</div>
+      </div>
+      <span class="status" id="status" role="status"></span>
+    </div>
+
+    <div class="advice">
+      <div class="advice-col">
+        <h3 class="section-title">Suggested picks <button type="button" class="info" data-tip="score" data-icon="info" aria-label="How the score works"></button></h3>
+        <ul class="suggestions" id="rec-list"></ul>
+      </div>
+      <div class="advice-col">
+        <h3 class="section-title" id="ban-title">Ban threats</h3>
+        <ul class="suggestions compact" id="ban-list"></ul>
+      </div>
+    </div>
+
+    <div class="filters">
+      <div class="role-tabs" id="role-tabs" role="tablist" aria-label="Filter by role"></div>
+      <input type="search" id="search" class="search" placeholder="Search champions" autocomplete="off" aria-label="Search champions">
+      <select id="sel-sort" aria-label="Sort champions">
+        <option value="fit">Best fit</option>
+        <option value="popular">Most played</option>
+        <option value="wr">Win rate</option>
+        <option value="az">A–Z</option>
+      </select>
+    </div>
+    <div class="grid" id="champ-grid" aria-label="Champions"></div>
+  </section>
+
+  <aside class="team red" aria-label="Red team">
+    <h2 class="team-title"><span>Red side</span><span class="count" id="red-count">0/5</span></h2>
+    <ol class="slots" id="red-slots"></ol>
+  </aside>
+</main>
+
+<section class="insights" aria-label="Draft insights">
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" class="tab active" data-tab="overview" aria-selected="true">Overview</button>
+    <button type="button" role="tab" class="tab" data-tab="objectives" aria-selected="false">Objectives</button>
+    <button type="button" role="tab" class="tab" data-tab="matchups" aria-selected="false">Lane matchups</button>
+    <button type="button" role="tab" class="tab" data-tab="candidates" aria-selected="false">All candidates</button>
+  </nav>
+
+  <div class="tab-panel" id="panel-overview">
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Blue win rate</div><div class="kpi-value" id="kpi-wr">—</div><div class="kpi-sub" id="kpi-wr-sub">—</div></div>
+      <div class="kpi"><div class="kpi-label">Lead conversion</div><div class="kpi-value" id="kpi-conv">—</div><div class="kpi-sub" id="kpi-conv-sub">Blue win rate when ahead at 10 min</div></div>
+      <div class="kpi"><div class="kpi-label">Comeback rate</div><div class="kpi-value" id="kpi-come">—</div><div class="kpi-sub" id="kpi-come-sub">Blue win rate when behind at 10 min</div></div>
+      <div class="kpi"><div class="kpi-label">Gold diff at 15 min</div><div class="kpi-value" id="kpi-g15">—</div><div class="kpi-sub">Blue minus Red, historical mean</div></div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h3 class="card-title">Gold difference over time</h3>
+        <div class="legend" id="gold-legend"></div>
+        <div class="chart" id="gold-chart"></div>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Evidence</h3>
+        <table class="table" id="ladder-table"></table>
+        <h3 class="card-title spaced">Composition mix in comparable games</h3>
+        <div id="arch-mix"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-objectives" hidden>
+    <div class="card">
+      <h3 class="card-title">First objectives in comparable games</h3>
+      <div id="obj-table"></div>
+      <p class="footnote">Shares are among games where the objective was taken. "Win if first" is Blue's win rate after taking it first.</p>
+    </div>
+    <div class="card" id="neural-obj-card">
+      <h3 class="card-title">Neural baseline forecast <span class="badge">ablation model</span></h3>
+      <div id="neural-obj-table"></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-matchups" hidden>
+    <div class="card">
+      <h3 class="card-title">Head-to-head lanes</h3>
+      <p class="footnote">Gold is the whole team's gold difference in games with this lane pairing, not the two laners' own gold.</p>
+      <div id="lane-table"></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-candidates" hidden>
+    <div class="card">
+      <h3 class="card-title" id="cand-title">Candidates</h3>
+      <div id="cand-table"></div>
+    </div>
+  </div>
+
+  <details class="method">
+    <summary>How these numbers are calculated</summary>
+    <ul>
+      <li><b>Win rates</b> are historical outcomes of comparable matches, not predictions. The bar shows the Blue win rate with a 95% Wilson interval.</li>
+      <li><b>Comparison</b> decides which past matches count as comparable. <em>Auto</em> starts strict (exact roles and sides) and broadens until there are at least <span id="min-evidence">250</span> matches.</li>
+      <li><b>Suggested picks</b> only include champions with at least <span id="min-role-games">—</span> games in that role. The score is a weighted mean of role win rate, synergy with locked allies, results against locked enemies, and the direct lane matchup. Each part is shrunk toward 50% so that small samples cannot dominate. Suggestions use all patches.</li>
+      <li><b>Neural baseline</b> is the original draft encoder, shown for comparison only. A simpler logistic model outperforms it on held-out data.</li>
+    </ul>
+  </details>
+</section>
+
+<div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(wt:*)",
-      "Bash(code -r \"lol_collector/config.yaml\")"
-    ]
-  }
-}

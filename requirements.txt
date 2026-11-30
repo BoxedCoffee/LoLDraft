@@ -1,0 +1,32 @@
+# One environment for the whole project (analyzer, encoder, collector, tests).
+# Tested with Python 3.11 on macOS (Apple Silicon). Exact tested versions are in
+# requirements-lock.txt.
+#
+#   uv venv --python 3.11 .venv && uv pip install -r requirements.txt
+#   # or: python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+# Data / analysis
+numpy>=1.26,<3
+pandas>=2.1
+pyarrow>=14
+scipy>=1.11
+scikit-learn>=1.3
+
+# Neural draft encoder (optional for the analyzer: it runs without torch)
+torch>=2.2
+
+# Plotting used by the legacy dashboard / evaluation scripts
+matplotlib>=3.7
+seaborn>=0.13
+
+# Optional Streamlit wrapper (`streamlit run app.py`); the studio itself is stdlib
+streamlit>=1.40
+
+# Riot API collector
+aiohttp>=3.9,<4.0
+aiosqlite>=0.19
+pyyaml>=6.0
+tqdm>=4.66
+
+# Tests
+pytest>=8

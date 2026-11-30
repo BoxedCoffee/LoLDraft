@@ -50,3 +50,10 @@ _incoming/
 !lol_collector/draft_encoder/data/full_champion_mapping.json
 !lol_collector/draft_encoder/data/processed_riot/
 !lol_collector/draft_encoder/data/processed_riot/**
+
+# Per-user AI assistant settings
+.claude/settings.local.json
+.openclaude/
+
+# Local virtual environment
+.venv/
