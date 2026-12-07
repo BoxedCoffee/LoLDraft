@@ -214,6 +214,14 @@ class FastDraftEngine:
     """In-memory draft analytics over every match in the processed dataset."""
 
     def __init__(self) -> None:
+        cache_npz = OUTPUT_DIR / "engine_cache.npz"
+        cache_meta = OUTPUT_DIR / "engine_meta.json"
+        if cache_npz.exists() and cache_meta.exists():
+            self._load_from_cache(cache_npz, cache_meta)
+            self._neural_lock = threading.Lock()
+            self.predictor = self._load_neural_model()
+            return
+
         match_parquet = OUTPUT_DIR / "match_analysis.parquet"
         stats_parquet = OUTPUT_DIR / "champion_role_stats.parquet"
         if match_parquet.exists() and stats_parquet.exists():
@@ -301,6 +309,41 @@ class FastDraftEngine:
         self.predictor = self._load_neural_model()
 
     # ── Precomputation ────────────────────────────────────────────────────────
+    def _load_from_cache(self, cache_npz: Path, cache_meta: Path) -> None:
+        import json
+        self.id_to_name, self.champ_meta = build_champion_metadata(ENCODER_DIR / "data")
+        meta = json.loads(cache_meta.read_text(encoding="utf-8"))
+        self.total_matches = int(meta["total_matches"])
+        self.all_champions = list(meta["all_champions"])
+        for name in self.all_champions:
+            if name not in self.champ_meta:
+                self.champ_meta[name] = _champion_entry(name, "", -1, _ddragon_slug(name))
+        self.name_to_idx = {name: i + 1 for i, name in enumerate(self.all_champions)}
+        self.unique_patches = list(meta["unique_patches"])
+        self.min_role_games = int(meta["min_role_games"])
+        self.role_stats_map = meta["role_stats_map"]
+        self.global_blue_wr = float(meta["global_blue_wr"])
+        self.arch_labels = list(ARCHETYPE_RULES)
+
+        with np.load(cache_npz) as data:
+            self.draft_mat = data["draft_mat"]
+            self.patches = data["patches"]
+            self.blue_win = data["blue_win"]
+            self.gold10_known = data["gold10_known"]
+            self.blue_ahead_10 = data["blue_ahead_10"]
+            self.champ_arch_mask = data["champ_arch_mask"]
+            self.lane_games = data["lane_games"]
+            self.lane_wins = data["lane_wins"]
+            self.lane_gold = data["lane_gold"]
+            self.lane_gold_n = data["lane_gold_n"]
+            self.syn_games = data["syn_games"]
+            self.syn_wins = data["syn_wins"]
+            self.cnt_games = data["cnt_games"]
+            self.cnt_wins = data["cnt_wins"]
+            self.champ_wr = data["champ_wr"]
+            self.gold = {m: data[f"gold_{m}"] for m in GOLD_MINUTES}
+            self.obj_team = {o: data[f"obj_{o}"] for o in OBJECTIVES}
+
     def _precompute_interaction_matrices(self) -> None:
         """Pairwise game/win counts for same-team synergy, cross-team counters and lanes.
 
