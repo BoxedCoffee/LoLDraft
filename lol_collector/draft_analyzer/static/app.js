@@ -10,7 +10,7 @@ const num = (v) => (v === null || v === undefined ? "—" : Number(v).toLocaleSt
 const gold = (v) => (v === null || v === undefined ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v)).toLocaleString()}g`);
 const compact = (v) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(v);
 const ARCH_COLORS = {
-  Engage: "#e8a15a", Poke: "#6cb6ff", Scaling: "#b48cff", "Split push": "#4cc38a", Mixed: "#8d97aa", Balanced: "#4a5468",
+  Engage: "#e8a15a", Poke: "#2dd4bf", Scaling: "#b48cff", "Split push": "#4cc38a", Mixed: "#8b8b96", Balanced: "#4b4b56",
 };
 
 // ── Icons ──────────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ function poolEntry(role, champ) { return BOOT.poolIndex[role][champ]; }
 
 function monogram(name) {
   const initials = (name || "?").split(/[\s'&.]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#1f2940"/><text x="32" y="40" text-anchor="middle" fill="#d4b46a" font-family="sans-serif" font-weight="700" font-size="22">${initials}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#26262c"/><text x="32" y="40" text-anchor="middle" fill="#d8b86a" font-family="sans-serif" font-weight="700" font-size="22">${initials}</text></svg>`;
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 
@@ -536,8 +536,8 @@ function renderWinbar(a) {
 }
 
 function suggestionMeta(r) {
-  if (r.lane_wr !== null) return `${r.lane_wr}% vs ${r.opp_laner} (${num(r.lane_matches)})`;
-  return `${r.role_wr}% WR · ${num(r.role_matches)} games`;
+  if (r.lane_wr !== null) return `${r.lane_wr}% vs ${r.opp_laner} (${compact(r.lane_matches)})`;
+  return `${r.role_wr}% WR · ${compact(r.role_matches)}`;
 }
 
 function renderSuggestions(a) {
@@ -593,7 +593,7 @@ function renderOverview(a) {
 
 function renderGoldChart(hist, histN, neural) {
   const box = $("#gold-chart");
-  $("#gold-legend").innerHTML = `<span><i style="background:var(--blue)"></i>Historical mean (games still running)</span>` +
+  $("#gold-legend").innerHTML = `<span><i style="background:#d4d4dc"></i>Historical mean (Blue + / Red −)</span>` +
     (neural ? `<span><i style="background:var(--accent)"></i>Neural baseline</span>` : "");
   if (!hist || hist.every((v) => v === null)) { box.innerHTML = `<p class="empty-note">No comparable matches.</p>`; return; }
 
@@ -618,19 +618,20 @@ function renderGoldChart(hist, histN, neural) {
   const step = niceStep((hi - lo) / 4);
   let ticks = "";
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    ticks += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#34405c" : "#1d2638"}" ${v === 0 ? "" : 'stroke-dasharray="2,4"'}/>
-      <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" fill="#8d97aa" font-size="11">${v > 0 ? "+" : ""}${Math.round(v)}</text>`;
+    ticks += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#464652" : "#23232a"}" ${v === 0 ? "" : 'stroke-dasharray="2,4"'}/>
+      <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" fill="#9898a3" font-size="11">${v > 0 ? "+" : ""}${Math.round(v)}</text>`;
   }
   const mins = [5, 10, 15, 20, 25, 30];
-  const xLabels = mins.map((m, i) => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" fill="#8d97aa" font-size="11">${m}m</text>`).join("");
-  const dots = (arr, color, label, counts) => arr.map((v, i) => (v === null ? "" :
-    `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${color}"><title>${label} at ${mins[i]} min: ${gold(v)}${
-      counts ? ` (${num(counts[i])} games)` : ""}</title></circle>`)).join("");
+  const xLabels = mins.map((m, i) => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" fill="#9898a3" font-size="11">${m}m</text>`).join("");
+  const histDots = hist.map((v, i) => (v === null ? "" :
+    `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${v > 0 ? "#4c92ff" : v < 0 ? "#f25c6e" : "#d4d4dc"}" stroke="#141417" stroke-width="1.5"><title>Historical at ${mins[i]} min: ${gold(v)} (${num(histN[i])} games)</title></circle>`)).join("");
+  const neuralDots = (neural || []).map((v, i) => (v === null ? "" :
+    `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#d8b86a"><title>Neural baseline at ${mins[i]} min: ${gold(v)}</title></circle>`)).join("");
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gold difference by minute">
     ${ticks}${xLabels}
-    <path d="${path(hist)}" fill="none" stroke="#4d8dff" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-    ${neural ? `<path d="${path(neural)}" fill="none" stroke="#d4b46a" stroke-width="2" stroke-dasharray="5,4" vector-effect="non-scaling-stroke"/>` : ""}
-    ${dots(hist, "#4d8dff", "Historical", histN)}${neural ? dots(neural, "#d4b46a", "Neural baseline") : ""}
+    <path d="${path(hist)}" fill="none" stroke="#d4d4dc" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+    ${neural ? `<path d="${path(neural)}" fill="none" stroke="#d8b86a" stroke-width="2" stroke-dasharray="5,4" vector-effect="non-scaling-stroke"/>` : ""}
+    ${histDots}${neural ? neuralDots : ""}
   </svg>`;
 }
 
