@@ -66,6 +66,8 @@ ALL_PATCHES = "All patches"
 
 # Minimum comparable matches before Auto mode stops broadening the comparison.
 MIN_EVIDENCE = 250
+# Patches with fewer matches are still selectable but flagged as low-sample in the UI.
+MIN_PATCH_MATCHES = 1000
 
 # ── Recommendation scoring ────────────────────────────────────────────────────
 # A champion is only suggested for a role when it is genuinely played there:
@@ -350,6 +352,18 @@ class FastDraftEngine:
                 w = pair_counts(dm[:, i], dm[:, j + 5], bw)
                 self.cnt_games += g + g.T
                 self.cnt_wins += w + (g.T - w.T)
+
+        # Per-champion overall shrunk win rates used as the independence baseline
+        # for synergy and counter lift (so individually strong champions do not
+        # appear synergistic with everyone).
+        champ_games = np.zeros(C, dtype=np.float64)
+        champ_wins = np.zeros(C, dtype=np.float64)
+        for i in range(5):
+            champ_games += np.bincount(dm[:, i], minlength=C)
+            champ_wins += np.bincount(dm[:, i], weights=bw, minlength=C)
+            champ_games += np.bincount(dm[:, i + 5], minlength=C)
+            champ_wins += np.bincount(dm[:, i + 5], weights=rw, minlength=C)
+        self.champ_wr = (champ_wins + ROLE_PRIOR_GAMES * 0.5) / (champ_games + ROLE_PRIOR_GAMES)
 
     def _load_neural_model(self) -> dict[str, Any] | None:
         if not HAS_TORCH or not CHECKPOINT_PATH.exists():
@@ -655,16 +669,27 @@ class FastDraftEngine:
             role_wr = _shrink(entry["win_rate"] * n_role, n_role, ROLE_PRIOR_GAMES)
 
             comps: dict[str, float] = {"role": role_wr}
-            syn_wr = cnt_wr = lane_wr_raw = None
+            syn_lift = cnt_lift = syn_wr = cnt_wr = lane_wr_raw = None
+            wr_c = float(self.champ_wr[cid])
             if ally_cids:
-                syn_wr = float(np.mean([
-                    _shrink(self.syn_wins[cid, a], self.syn_games[cid, a], PAIR_PRIOR_GAMES) for a in ally_cids
-                ]))
+                lifts = []
+                for a in ally_cids:
+                    n_pair = float(self.syn_games[cid, a])
+                    expected = min(0.95, max(0.05, wr_c + float(self.champ_wr[a]) - 0.5))
+                    raw_lift = (float(self.syn_wins[cid, a]) / n_pair - expected) if n_pair > 0 else 0.0
+                    lifts.append(raw_lift * (n_pair / (n_pair + PAIR_PRIOR_GAMES)))
+                syn_lift = float(np.mean(lifts))
+                syn_wr = 0.5 + syn_lift
                 comps["syn"] = syn_wr
             if enemy_cids:
-                cnt_wr = float(np.mean([
-                    _shrink(self.cnt_wins[cid, e], self.cnt_games[cid, e], PAIR_PRIOR_GAMES) for e in enemy_cids
-                ]))
+                lifts = []
+                for e in enemy_cids:
+                    n_pair = float(self.cnt_games[cid, e])
+                    expected = min(0.95, max(0.05, 0.5 + wr_c - float(self.champ_wr[e])))
+                    raw_lift = (float(self.cnt_wins[cid, e]) / n_pair - expected) if n_pair > 0 else 0.0
+                    lifts.append(raw_lift * (n_pair / (n_pair + PAIR_PRIOR_GAMES)))
+                cnt_lift = float(np.mean(lifts))
+                cnt_wr = 0.5 + cnt_lift
                 comps["cnt"] = cnt_wr
             lane_n = int(self.lane_games[r_idx, cid, opp_cid]) if opp_cid else 0
             lane_gold = entry["mean_gold_diff_10"]
@@ -685,6 +710,8 @@ class FastDraftEngine:
                 "score": round(score * 100, 1),
                 "role_wr": round(entry["win_rate"] * 100, 1),
                 "role_matches": n_role,
+                "syn_lift": round(syn_lift * 100, 1) if syn_lift is not None else None,
+                "cnt_lift": round(cnt_lift * 100, 1) if cnt_lift is not None else None,
                 "syn_wr": round(syn_wr * 100, 1) if syn_wr is not None else None,
                 "cnt_wr": round(cnt_wr * 100, 1) if cnt_wr is not None else None,
                 "lane_wr": round(lane_wr_raw * 100, 1) if lane_wr_raw is not None else None,
@@ -733,6 +760,7 @@ class FastDraftEngine:
             "allPatches": ALL_PATCHES,
             "modes": list(MODES),
             "minEvidence": MIN_EVIDENCE,
+            "minPatchMatches": MIN_PATCH_MATCHES,
             "minRoleGames": self.min_role_games,
             "roles": ROLES,
             "roleLabels": ROLE_LABELS,

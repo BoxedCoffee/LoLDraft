@@ -38,9 +38,9 @@ shrunk toward 50% with empirical-Bayes pseudo-counts:
 
 | Component | Weight | Prior (games) |
 |---|---|---|
-| Role win rate | 20% | 1,000 |
-| Mean synergy with locked allies | 30% | 200 per pair |
-| Mean result vs locked enemies | 25% | 200 per pair |
+| Role win rate | 20% | 1,000 (toward 50%) |
+| Ally synergy lift (over individual win rates) | 30% | 200 per pair (toward 0) |
+| Enemy counter lift (over individual win rates) | 25% | 200 per pair (toward 0) |
 | Direct lane matchup | 25% | 100 (toward the role rate) |
 
 Missing components are dropped and the weights renormalised. Ban threats are
@@ -64,6 +64,13 @@ optional). To host it, bind to all interfaces:
 
 ```bash
 STUDIO_HOST=0.0.0.0 PORT=8080 python server.py
+```
+
+Or build and run with the repository `Dockerfile` (after `git lfs pull`):
+
+```bash
+docker build -t loldraft-studio .
+docker run -p 8080:8080 loldraft-studio
 ```
 
 The Streamlit wrapper embeds `http://localhost:<port>`, so it only works when

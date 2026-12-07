@@ -1,0 +1,14 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.claude
+.openclaude
+5mLoLGames
+tests
+*.docx
+lol_collector/draft_encoder/checkpoints
+lol_collector/draft_encoder/eval_output*
+lol_collector/draft_encoder/data/processed_riot/*.parquet

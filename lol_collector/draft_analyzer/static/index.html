@@ -47,7 +47,10 @@
     </div>
     <div class="winbar-meta">
       <span id="win-evidence">—</span>
-      <span id="win-neural"></span>
+      <span class="win-neural-wrap" id="win-neural-wrap" hidden>
+        <label class="neural-toggle"><input type="checkbox" id="toggle-neural"> Show neural baseline <span class="muted">(53.6% val acc)</span></label>
+        <span id="win-neural"></span>
+      </span>
     </div>
   </div>
   <div class="winbar-side red">
@@ -137,8 +140,8 @@
       <div id="obj-table"></div>
       <p class="footnote">Shares are among games where the objective was taken. "Win if first" is Blue's win rate after taking it first.</p>
     </div>
-    <div class="card" id="neural-obj-card">
-      <h3 class="card-title">Neural baseline forecast <span class="badge">ablation model</span></h3>
+    <div class="card" id="neural-obj-card" hidden>
+      <h3 class="card-title">Neural baseline forecast <span class="badge">53.6% val acc · ablation model</span></h3>
       <div id="neural-obj-table"></div>
     </div>
   </div>
@@ -161,10 +164,11 @@
   <details class="method">
     <summary>How these numbers are calculated</summary>
     <ul>
-      <li><b>Win rates</b> are historical outcomes of comparable matches, not predictions. The bar shows the Blue win rate with a 95% Wilson interval.</li>
+      <li><b>Win rates</b> are historical outcomes of comparable matches, not predictions. The bar shows the Blue win rate with a 95% Wilson interval (descriptive sample uncertainty; in <em>Auto</em> mode it does not adjust for iterative tier relaxation or repeat players).</li>
       <li><b>Comparison</b> decides which past matches count as comparable. <em>Auto</em> starts strict (exact roles and sides) and broadens until there are at least <span id="min-evidence">250</span> matches.</li>
-      <li><b>Suggested picks</b> only include champions with at least <span id="min-role-games">—</span> games in that role. The score is a weighted mean of role win rate, synergy with locked allies, results against locked enemies, and the direct lane matchup. Each part is shrunk toward 50% so that small samples cannot dominate. Suggestions use all patches.</li>
-      <li><b>Neural baseline</b> is the original draft encoder, shown for comparison only. A simpler logistic model outperforms it on held-out data.</li>
+      <li><b>Suggested picks</b> only include champions with at least <span id="min-role-games">—</span> games in that role. The score combines role win rate, ally synergy <em>lift</em> and enemy counter <em>lift</em> over individual champion win rates (shrunk toward 0), and the direct lane matchup. Suggestions use all patches.</li>
+      <li><b>Composition mix</b> uses curated archetype tag lists (Engage, Poke, Scaling, Split push); teams with tied top tags are labeled <em>Mixed</em>.</li>
+      <li><b>Neural baseline</b> is the original draft encoder (53.6% held-out win accuracy, hidden by default). A simpler logistic model outperforms it on held-out data.</li>
     </ul>
   </details>
 </section>

@@ -163,6 +163,58 @@ def test_server_derived_numbers(engine):
     assert result["wr_delta_pts"] == pytest.approx(expected, abs=0.1)
 
 
+def test_synergy_and_counter_lift_remove_individual_strength(tmp_path):
+    """An individually strong champion with no extra pair effect must get ~0 synergy lift."""
+    rng = np.random.default_rng(42)
+    rows = []
+    for i in range(4000):
+        row = {"match_id": f"L{i}", "patch": "16.2"}
+        for role, pool in POOLS.items():
+            b, r = rng.choice(pool, size=2, replace=False)
+            row[f"blue_{role}"], row[f"red_{role}"] = b, r
+        # Thresh is individually strong (~65% WR) regardless of allies.
+        # Nami + Jinx have a genuine +15% synergy bonus when paired.
+        p_blue = 0.5
+        if row["blue_sup"] == "Thresh":
+            p_blue += 0.15
+        elif row["red_sup"] == "Thresh":
+            p_blue -= 0.15
+        if row["blue_sup"] == "Nami" and row["blue_bot"] == "Jinx":
+            p_blue += 0.15
+        elif row["red_sup"] == "Nami" and row["red_bot"] == "Jinx":
+            p_blue -= 0.15
+        row["blue_win"] = bool(rng.random() < min(0.95, max(0.05, p_blue)))
+        for m in engine_mod.GOLD_MINUTES:
+            row[f"gold_diff_{m}"] = 0.0
+        row["blue_ahead_10"] = False
+        for obj in engine_mod.OBJECTIVES:
+            row[f"first_{obj}_team"] = 0
+        rows.append(row)
+    table = pd.DataFrame(rows)
+    stats_rows = []
+    for role in ROLES:
+        long = pd.concat([
+            pd.DataFrame({"champion": table[f"blue_{role}"], "win": table["blue_win"], "g10": 0.0}),
+            pd.DataFrame({"champion": table[f"red_{role}"], "win": ~table["blue_win"], "g10": 0.0}),
+        ])
+        for champ, grp in long.groupby("champion"):
+            stats_rows.append({
+                "champion": champ, "role": role, "matches": len(grp),
+                "win_rate": grp["win"].mean(), "mean_gold_diff_10": 0.0,
+            })
+    table.to_parquet(tmp_path / "match_analysis.parquet")
+    pd.DataFrame(stats_rows).to_parquet(tmp_path / "champion_role_stats.parquet")
+    mp = pytest.MonkeyPatch()
+    mp.setattr(engine_mod, "OUTPUT_DIR", tmp_path)
+    mp.setattr(engine_mod, "CHECKPOINT_PATH", tmp_path / "missing.pt")
+    eng = engine_mod.FastDraftEngine()
+    mp.undo()
+    res = eng.analyze({"bot": "Jinx"}, {}, "blue", "sup")
+    by_name = {r["champion"]: r for r in res["recommendations"]}
+    assert abs(by_name["Thresh"]["syn_lift"]) < 3.0
+    assert by_name["Nami"]["syn_lift"] > 3.0
+
+
 @pytest.fixture(scope="module")
 def base_url(engine):
     srv = server_mod.create_server("127.0.0.1", 0, engine=engine)

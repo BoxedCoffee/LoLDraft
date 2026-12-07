@@ -140,6 +140,10 @@ select:focus, .search:focus { border-color: var(--accent); }
   margin-top: 6px; font-size: 12px; color: var(--muted);
 }
 .winbar-meta .warn { color: var(--accent); }
+.win-neural-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.neural-toggle { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; color: var(--muted); }
+.neural-toggle:hover { color: var(--text); }
+.neural-toggle input { accent-color: var(--accent); margin: 0; cursor: pointer; }
 
 /* ── Arena ───────────────────────────────────────────────── */
 .arena {

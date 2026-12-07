@@ -46,8 +46,10 @@ const state = {
   active: { side: "blue", role: "top" },
   roleFilter: "top",
   mode: "", patch: "",
+  showNeural: false,
   analysis: null,
 };
+const lift = (v) => (v === null || v === undefined ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} pts`);
 let requestSeq = 0;
 let inflight = null;
 let debounceTimer = null;
@@ -260,13 +262,18 @@ async function boot() {
   $("#min-role-games").textContent = num(BOOT.minRoleGames);
 
   const patchSel = $("#sel-patch");
+  const minPatch = BOOT.minPatchMatches || 1000;
   patchSel.innerHTML = [`<option value="${esc(BOOT.allPatches)}">All patches</option>`]
-    .concat(BOOT.patches.map((p) => `<option value="${esc(p)}">Patch ${esc(p)} · ${compact((BOOT.patchCounts || {})[p] || 0)} games</option>`)).join("");
+    .concat(BOOT.patches.map((p) => {
+      const cnt = (BOOT.patchCounts || {})[p] || 0;
+      const tag = cnt < minPatch ? " · low sample" : "";
+      return `<option value="${esc(p)}">Patch ${esc(p)} · ${compact(cnt)} games${tag}</option>`;
+    })).join("");
   $("#sel-mode").innerHTML = BOOT.modes.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
   $("#sel-preset").innerHTML += Object.keys(BOOT.presets).map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
   state.patch = BOOT.allPatches;
   state.mode = BOOT.modes[0];
-  if (!BOOT.hasNeural) $("#neural-obj-card").hidden = true;
+  if (BOOT.hasNeural) $("#win-neural-wrap").hidden = false;
 
   document.querySelectorAll("select").forEach(enhanceSelect);
   // Static markup declares icons with data-icon; inject them once.
@@ -525,7 +532,7 @@ function renderWinbar(a) {
     $("#win-evidence").innerHTML =
       `${num(a.similar_matches)} comparable matches · ${esc(a.resolved_mode)} · 95% CI ${pct(a.ci_low)}–${pct(a.ci_high)}${warn}`;
   }
-  $("#win-neural").textContent = a.neural ? `Neural baseline: ${pct(a.neural.blue_win_prob)} Blue` : "";
+  $("#win-neural").textContent = (state.showNeural && a.neural) ? `· ${pct(a.neural.blue_win_prob)} Blue` : "";
 }
 
 function suggestionMeta(r) {
@@ -565,7 +572,7 @@ function renderOverview(a) {
   $("#kpi-come-sub").textContent = `Blue behind at 10 min · ${num(a.comeback_n)} games`;
   $("#kpi-g15").textContent = a.gold_curve_hist ? gold(a.gold_curve_hist[2]) : "—";
 
-  renderGoldChart(a.gold_curve_hist, a.gold_curve_n, a.neural ? a.neural.gold_curve : null);
+  renderGoldChart(a.gold_curve_hist, a.gold_curve_n, (state.showNeural && a.neural) ? a.neural.gold_curve : null);
 
   $("#ladder-table").innerHTML = `<thead><tr><th>Comparison</th><th class="num">Matches with every pick</th></tr></thead><tbody>${
     a.ladder.map((r) => `<tr><td>${esc(r.mode)}</td><td class="num">${num(r.matches)}</td></tr>`).join("")
@@ -644,7 +651,8 @@ function renderObjectives(a) {
       <td class="num">${pct(o.blue_win_ahead_first)}</td><td class="num">${pct(o.blue_win_behind_first)}</td></tr>`).join("")
   }</tbody></table>` : `<p class="empty-note">No comparable matches.</p>`;
 
-  if (!a.neural) {
+  $("#neural-obj-card").hidden = !(BOOT.hasNeural && state.showNeural);
+  if (!state.showNeural || !a.neural) {
     $("#neural-obj-table").innerHTML = `<p class="empty-note">Lock at least one champion to run the baseline model.</p>`;
     return;
   }
@@ -672,12 +680,17 @@ function renderCandidates(a) {
   $("#cand-title").textContent = `Candidates for ${sideLabel(a.active.side)} ${BOOT.roleLabels[a.active.role]}`;
   const recs = a.recommendations.slice(0, 20);
   const v = (x) => (x === null || x === undefined ? "—" : `${x}%`);
+  const liftCell = (x) => {
+    if (x === null || x === undefined) return "—";
+    const cls = x > 0 ? "delta-pos" : x < 0 ? "delta-neg" : "muted";
+    return `<span class="${cls}">${lift(x)}</span>`;
+  };
   $("#cand-table").innerHTML = recs.length ? `<table class="table"><thead><tr><th>Champion</th><th class="num">Score</th>
-    <th class="num">Role WR</th><th class="num">Games</th><th class="num">Ally synergy</th><th class="num">Vs enemies</th><th class="num">Lane</th></tr></thead><tbody>${
+    <th class="num">Role WR</th><th class="num">Games</th><th class="num" title="Win-rate lift above individual champion win rates">Synergy lift</th><th class="num" title="Win-rate lift vs locked enemies above individual win rates">Counter lift</th><th class="num">Lane</th></tr></thead><tbody>${
     recs.map((r) => `<tr class="clickable" data-pick="${esc(r.champion)}">
       <td><div class="champ-cell">${portrait(r.champion)}${esc(r.champion)}</div></td>
       <td class="num score">${r.score}</td><td class="num">${v(r.role_wr)}</td><td class="num">${num(r.role_matches)}</td>
-      <td class="num">${v(r.syn_wr)}</td><td class="num">${v(r.cnt_wr)}</td>
+      <td class="num">${liftCell(r.syn_lift)}</td><td class="num">${liftCell(r.cnt_lift)}</td>
       <td class="num">${r.lane_wr === null ? "—" : `${r.lane_wr}% (${num(r.lane_matches)})`}</td></tr>`).join("")
   }</tbody></table>` : `<p class="empty-note">No eligible champions.</p>`;
 }
@@ -686,8 +699,8 @@ function renderCandidates(a) {
 function scoreTip() {
   const w = BOOT.scoring.weights;
   const p = (k) => `${Math.round(w[k] * 100)}%`;
-  return `<b>Score</b> is a weighted mean of shrunk win rates: role (${p("role")}), synergy with locked allies (${p("syn")}),
-    results against locked enemies (${p("cnt")}) and the direct lane matchup (${p("lane")}). Missing parts are left out and the weights rescaled.`;
+  return `<b>Score</b> combines shrunk role win rate (${p("role")}), ally synergy lift (${p("syn")}),
+    enemy counter lift (${p("cnt")}) above individual win rates, and the direct lane matchup (${p("lane")}). Missing parts are left out and the weights rescaled.`;
 }
 
 function tooltipFor(el) {
@@ -701,8 +714,8 @@ function tooltipFor(el) {
   return `<b>${esc(r.champion)}</b> · ${esc(BOOT.roleLabels[r.role])}<br>` +
     row("Score", r.score) +
     row("Role win rate", `${r.role_wr}% (${num(r.role_matches)} games)`) +
-    (r.syn_wr !== null ? row("Synergy with allies", `${r.syn_wr}%`) : "") +
-    (r.cnt_wr !== null ? row("Vs locked enemies", `${r.cnt_wr}%`) : "") +
+    (r.syn_lift !== null ? row("Ally synergy lift", lift(r.syn_lift)) : "") +
+    (r.cnt_lift !== null ? row("Enemy counter lift", lift(r.cnt_lift)) : "") +
     (r.lane_wr !== null ? row(`Lane vs ${esc(r.opp_laner)}`, `${r.lane_wr}% (${num(r.lane_matches)})`) : "");
 }
 
@@ -771,6 +784,10 @@ function bindEvents() {
   $("#sel-sort").addEventListener("change", renderGrid);
   $("#sel-mode").addEventListener("change", (ev) => { state.mode = ev.target.value; scheduleAnalyze(); });
   $("#sel-patch").addEventListener("change", (ev) => { state.patch = ev.target.value; scheduleAnalyze(); });
+  $("#toggle-neural").addEventListener("change", (ev) => {
+    state.showNeural = ev.target.checked;
+    if (state.analysis) renderAnalysis();
+  });
   $("#sel-preset").addEventListener("change", (ev) => {
     loadPreset(ev.target.value);
     ev.target.value = "";

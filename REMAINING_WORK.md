@@ -50,9 +50,9 @@ pointers; run `git lfs pull`.
 
 ## 3. Remaining fixes (priority order)
 
-### P1: Correctness a grader could challenge
+### P1: Correctness a grader could challenge (Resolved)
 
-**1. "Synergy" and "vs enemies" mostly measure individual champion strength.**
+**1. [Done] "Synergy" and "vs enemies" now measure lift over individual champion win rates.**
 `_recommend_for_slot` uses the raw win rate of each champion pair. Across 1,782
 pairs with at least 2,000 games, the two champions' individual win rates explain
 **54%** of the variance in the pair's win rate (r = 0.73). Strong champions
@@ -63,7 +63,7 @@ Same for counters. Update the README scoring table and add a test in which an
 individually strong champion with no real synergy gets about 0 synergy.
 *Files:* `engine.py` (`_recommend_for_slot`, `_precompute_interaction_matrices`).
 
-**2. The neural baseline is close to a coin flip, but is shown next to real evidence.**
+**2. [Done] The neural baseline is hidden behind an opt-in toggle (`53.6% val acc`, off by default).**
 The checkpoint's `val_win_acc` is **0.536**, and its log loss is 0.690 against
 0.693 for guessing. It was trained on the same matches the app describes
 (`train_size` 1.2M rows, side-swapped), so its outputs are not independent. Its
